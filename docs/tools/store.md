@@ -20,6 +20,25 @@ The default `EloquentPasswordHistoryStore` persists to the shipped morph model a
 inline on `record()` (keep-N is a privacy bound, enforced even when the sweep command never
 runs). Bind your own implementation in a provider — the package's `singletonIf` defers to it.
 
+## When each password was replaced
+
+`Contracts\PasswordHistoryTimeline` answers when, without a single hash:
+
+```php
+use Simtabi\Laranail\PasswordHistory\Contracts\PasswordHistoryStore;
+use Simtabi\Laranail\PasswordHistory\Contracts\PasswordHistoryTimeline;
+
+$store = app(PasswordHistoryStore::class);
+
+if ($store instanceof PasswordHistoryTimeline) {
+    $times = $store->changedAt($user, 5); // list<CarbonImmutable>, newest first
+}
+```
+
+A row is written when its password stops being current, so each time is a password change. The
+interface is separate from the store contract so a store written for v0.1.0 keeps working; the
+shipped Eloquent store implements both, and a custom store adds it when it keeps the times.
+
 ---
 
 [← Docs index](../../README.md#documentation)

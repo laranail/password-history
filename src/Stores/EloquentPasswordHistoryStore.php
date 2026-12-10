@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\PasswordHistory\Stores;
 
+use DateTimeInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\PasswordHistory\Models\PasswordHistory;
 use Simtabi\Laranail\PasswordHistory\Contracts\PasswordHistoryStore;
+use Simtabi\Laranail\PasswordHistory\Contracts\PasswordHistoryTimeline;
 
 /**
  * The default store over the shipped model. `record()` prunes inline to
@@ -16,7 +19,7 @@ use Simtabi\Laranail\PasswordHistory\Contracts\PasswordHistoryStore;
  * the design): keep-N bounds how long old credential hashes linger, and
  * an app that never schedules the command still gets the bound.
  */
-final class EloquentPasswordHistoryStore implements PasswordHistoryStore
+final class EloquentPasswordHistoryStore implements PasswordHistoryStore, PasswordHistoryTimeline
 {
     public function recent(Authenticatable $user, int $keep): iterable
     {
@@ -58,6 +61,25 @@ final class EloquentPasswordHistoryStore implements PasswordHistoryStore
             ->delete();
 
         return is_numeric($deleted) ? (int) $deleted : 0;
+    }
+
+    public function changedAt(Authenticatable $user, int $limit): array
+    {
+        if ($limit < 1) {
+            return [];
+        }
+
+        $times = $this->query($user)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->pluck('created_at')
+            ->all();
+
+        return array_values(array_map(
+            static fn (DateTimeInterface $time): CarbonImmutable => CarbonImmutable::instance($time),
+            array_filter($times, static fn (mixed $time): bool => $time instanceof DateTimeInterface),
+        ));
     }
 
     public function forget(Authenticatable $user): int
