@@ -77,15 +77,6 @@ return [
     ],
 
     /*
-     * @deprecated 0.2.0 Superseded by `guard.rollback`, which reads the same
-     * environment variable. Only the frozen Support\RollbackGuard still reads this
-     * key; the migrations no longer do. Earliest removal: 1.0.
-     */
-    'rollback' => [
-        'allowed' => env('LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED', false),
-    ],
-
-    /*
      * What the reuse rule does when the history store itself errors.
      * 'fail' (default) FAILS CLOSED: a password change is a security
      * operation, and silently allowing a possibly-reused password because

@@ -15,18 +15,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   inside every `down()`. The override is the same variable, `LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED`,
   now feeding `laranail.password-history.guard.rollback.allowed`. The permitted environments grow from
   four to the shared sixteen; `staging`, `uat`, `qa` and `demo` are still refused. A destructive migrate
-  is not guarded by default. **Action on upgrade**: only if you set `rollback.allowed` to a literal `true`
-  in a published config, in which case move it to `guard.rollback.allowed`; left where it is, a rollback
-  refuses rather than proceeds. See [upgrading](docs/upgrading.md).
-
-### Deprecated
-
-- **`Support\RollbackGuard`** and the **`rollback.allowed`** config key, superseded by the migration guard
-  and `guard.rollback.allowed`. Both still work for a caller that reaches them directly; the migrations no
-  longer do. Earliest removal: 1.0.
+  is not guarded by default. See the removal below for the one action on upgrade, and [upgrading](docs/upgrading.md).
 
 ### Removed
 
+- **`Support\RollbackGuard`** and the top-level **`rollback.allowed`** config key, superseded by the
+  migration guard and `guard.rollback.allowed` in the same unreleased cycle, on the owner's instruction.
+  Nothing in the family called the class once the migrations moved: measured across every laranail and
+  simtabi package, the only remaining references were this package's own. **Action on upgrade**: if you
+  set `rollback.allowed` to a literal `true` in a published config, move it to `guard.rollback.allowed`;
+  the old key is ignored, so a rollback refuses rather than proceeds. Code calling the class directly
+  must use `laranail/package-tools`' `Database\MigrationGuard`. `tests/Architecture/RemovedConfigKeysTest.php`
+  fails if the class name or the key returns to `src`, `config` or `database`.
 - The `model` and `password_column` config keys, deprecated one release ago, on the owner's
   instruction. Neither has a replacement in this package's config, because both restated
   something already available: the application's user model is `auth.providers.users.model`,
