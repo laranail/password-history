@@ -7,6 +7,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The migrations are guarded through `laranail/package-tools`' shared migration guard.** Each of the
+  three carries `#[Destructive]` naming what it drops, and the provider registers one `GuardMigrations`
+  listener on `MigrationStarted`, so the refusal comes from the migrator's own event instead of a call
+  inside every `down()`. The override is the same variable, `LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED`,
+  now feeding `laranail.password-history.guard.rollback.allowed`. The permitted environments grow from
+  four to the shared sixteen; `staging`, `uat`, `qa` and `demo` are still refused. A destructive migrate
+  is not guarded by default. **Action on upgrade**: only if you set `rollback.allowed` to a literal `true`
+  in a published config, in which case move it to `guard.rollback.allowed`; left where it is, a rollback
+  refuses rather than proceeds. See [upgrading](docs/upgrading.md).
+
+### Deprecated
+
+- **`Support\RollbackGuard`** and the **`rollback.allowed`** config key, superseded by the migration guard
+  and `guard.rollback.allowed`. Both still work for a caller that reaches them directly; the migrations no
+  longer do. Earliest removal: 1.0.
 
 ### Removed
 

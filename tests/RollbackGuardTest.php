@@ -2,64 +2,18 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Database\Migrations\Migration;
 use Simtabi\Laranail\PasswordHistory\Support\RollbackGuard;
 
 /**
- * Guard 10. These down() methods drop every archived password hash and clear every forced-change
- * flag; the schema comes back on the next migrate and the rows do not, so an account flagged as
- * breached silently stops being asked to change its password.
+ * The frozen `Support\RollbackGuard`, kept working for any caller that reaches it directly.
+ *
+ * The migrations no longer call it: they carry `#[Destructive]` and the package registers one
+ * listener from `laranail/package-tools`, which `MigrationGuardTest` covers, including the case this
+ * file used to hold of every migration refusing a rollback in production. What remains here asserts
+ * only that the old entry point still answers as it did, so a caller we did not find keeps working.
+ *
+ * @deprecated 0.2.0 with the class under test. Earliest removal: 1.0.
  */
-/** @return list<array{0: string, 1: Migration}> */
-function guardedMigrations(): array
-{
-    $found = [];
-
-    foreach ((array) glob(dirname(__DIR__) . '/database/migrations/*.php') as $file) {
-        $code = (string) file_get_contents((string) $file);
-
-        if (! str_contains($code, 'RollbackGuard::assertPermitted(')) {
-            continue;
-        }
-
-        $migration = require $file;
-
-        // `require` answers mixed; narrow it to the framework's own base here rather than losing
-        // the type at every call site, where `down()` would be a call on a bare object.
-        if ($migration instanceof Migration) {
-            $found[] = [basename((string) $file), $migration];
-        }
-    }
-
-    // Non-vacuity and a ceiling: all three migrations destroy something on rollback. A glob that
-    // stopped matching, or a migration that lost its guard, fails here rather than reporting clean.
-    expect($found)->toHaveCount(3);
-
-    return $found;
-}
-
-it('refuses every destructive rollback outside the environments that rebuild their schema', function (): void {
-    app()->detectEnvironment(static fn (): string => 'production');
-
-    foreach (guardedMigrations() as [$name, $migration]) {
-        // The closure returns a value on purpose: `Migration` does not declare `down()`, so a
-        // void-returning arrow function leaves expect()'s template type unresolvable.
-        $rollback = static function () use ($migration): bool {
-            $migration->down();
-
-            return true;
-        };
-
-        expect($rollback)->toThrow(RuntimeException::class, 'refuses to', $name . ' rolled back in production');
-    }
-
-    // The refusal happens before anything is dropped, which is the point of putting it on the
-    // first line.
-    expect(Schema::hasTable('password_histories'))->toBeTrue()
-        ->and(Schema::hasTable('password_states'))->toBeTrue();
-});
-
 it('says what it refused, where, and how to allow it', function (): void {
     app()->detectEnvironment(static fn (): string => 'production');
 
@@ -83,13 +37,6 @@ it('lets an operator who means it through, from configuration rather than the en
     expect(getenv('LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED'))->toBeFalse()
         ->and(RollbackGuard::permitted())->toBeTrue();
 
-    // And the rollback really does proceed, rather than merely not throwing.
-    foreach (guardedMigrations() as [, $migration]) {
-        $migration->down();
-    }
-
-    expect(Schema::hasTable('password_states'))->toBeFalse()
-        ->and(Schema::hasTable('password_histories'))->toBeFalse();
 });
 
 it('allows a rollback in every environment that rebuilds its schema, this suite included', function (): void {

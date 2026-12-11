@@ -11,7 +11,13 @@ All keys live under the flat `laranail.password-history.*`; the publishable file
 | `states_table` | `password_states` | The per-user state table |
 | `tenancy.resolver` | `NullTenantResolver::class` | Resolves the tenant stamped on each row; the default stores NULL |
 | `tenancy.user_column` | `tenant_id` | Column `UserColumnTenantResolver` reads off the user model |
-| `rollback.allowed` | `false` | Permits a destructive `migrate:rollback` (`LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED`) |
+| `guard.rollback.guarded` | `true` | Whether a rollback is refused outside the permitted environments |
+| `guard.rollback.allowed` | `false` | Permits a destructive `migrate:rollback` (`LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED`) |
+| `guard.rollback.environments` | `MigrationGuard::DEFAULT_ENVIRONMENTS` | Environments a rollback is permitted in |
+| `guard.migrate.guarded` | `false` | Whether a destructive migrate is refused (`LARANAIL_PASSWORD_HISTORY_MIGRATE_GUARDED`) |
+| `guard.migrate.allowed` | `false` | Permits it when guarded (`LARANAIL_PASSWORD_HISTORY_MIGRATE_ALLOWED`) |
+| `guard.migrate.environments` | `MigrationGuard::DEFAULT_ENVIRONMENTS` | Environments a guarded migrate is permitted in |
+| `rollback.allowed` | `false` | **Deprecated 0.2.0.** Superseded by `guard.rollback.allowed`, which reads the same variable; only the frozen `Support\RollbackGuard` still reads it |
 | `record_on_save` | `false` | The opt-in observer |
 | `connection` | `null` | Database connection |
 | `on_store_error` | `'fail'` | `'fail'` = fail closed (default); `'degrade'` = report and pass |
@@ -39,7 +45,7 @@ error. Opt into `'degrade'` only when availability genuinely outranks the reuse 
 
 ## Why the rollback hatch is a config key, not an env read
 
-`rollback.allowed` is read through `config()`, never `env()`. `config:cache` is routine on
+`guard.rollback.allowed` is read through `config()`, never `env()`. `config:cache` is routine on
 exactly the servers where a destructive rollback matters, and `env()` returns null once the
 configuration is cached — which would shut the escape hatch for the one operator who needs it,
 at the worst possible moment.

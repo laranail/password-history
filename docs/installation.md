@@ -8,7 +8,7 @@ The package installs from the laranail VCS repositories and ships three migratio
 |---|---|
 | PHP | `^8.4.1 \|\| ^8.5` |
 | Laravel | `^13.0` |
-| `laranail/package-tools` | `^0.1.18` (the shared rollback guard) |
+| `laranail/package-tools` | `^0.1.18` (the shared migration guard) |
 | Database | sqlite, mysql, pgsql |
 
 The schema uses no driver-specific column type or index feature: `morphs`, a `string(64)` index,

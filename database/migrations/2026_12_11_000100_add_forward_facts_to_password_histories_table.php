@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
-use Simtabi\Laranail\PasswordHistory\Support\RollbackGuard;
+use Simtabi\Laranail\Package\Tools\Attributes\Destructive;
 
 /**
  * The archive table keeps its meaning -- one row per password that has STOPPED being current -- and
@@ -19,7 +19,7 @@ use Simtabi\Laranail\PasswordHistory\Support\RollbackGuard;
  *
  * Every column is nullable, so existing rows stay valid and this is purely additive.
  */
-return new class extends Migration
+return new #[Destructive(consequence: 'this drops when each remembered password was replaced, where it came from, and its tenant')] class extends Migration
 {
     /** @var list<string> */
     private const array COLUMNS = ['set_at', 'origin', 'tenant_id'];
@@ -61,8 +61,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        RollbackGuard::assertPermitted('drop the archived passwords\' set_at, origin and tenant columns');
-
         $name = $this->table();
         $schema = Schema::connection($this->connection());
 
