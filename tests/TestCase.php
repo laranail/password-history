@@ -16,6 +16,15 @@ abstract class TestCase extends Orchestra
     {
         parent::setUp();
 
+        // A real database persists between tests; sqlite `:memory:` does not. Without this the
+        // second test to run on mysql or pgsql fails on `users` already existing, and the
+        // rollback case leaves the package's own tables dropped for whatever runs next -- so the
+        // harness was relying on a sqlite property rather than on anything it asserts.
+        //
+        // This drops EVERY table on the configured connection, which is why the connection must
+        // be a disposable test database and never a development one.
+        Schema::dropAllTables();
+
         config()->set('laranail.password-history.model', User::class);
 
         Schema::create('users', function (Blueprint $table): void {
