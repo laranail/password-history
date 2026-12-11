@@ -19,6 +19,11 @@ separately: a `migrations` job runs every migration up and down against a real M
 PostgreSQL 17, and asserts the live PDO driver matches what it was told to use, so a leg whose
 configuration never reached PHP fails instead of silently re-running the sqlite suite.
 
+The whole suite also runs on all three drivers — point `DB_CONNECTION` at `mysql` or `pgsql` with
+`DB_HOST`/`DB_PORT`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD`, against a disposable database. One
+case is sqlite-only and says so: it injects a write failure with a `RAISE(ABORT)` trigger, and the
+transaction property it checks is asserted portably alongside it.
+
 Per-driver coverage earns its keep for one specific reason. The store upserts against the
 `(user_type, user_id)` unique index; sqlite and pgsql *force* the index and the call site to agree,
 because changing the index makes every write fail loudly. MySQL's `ON DUPLICATE KEY UPDATE`

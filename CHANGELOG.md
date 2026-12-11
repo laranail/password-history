@@ -61,6 +61,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The atomicity guard asserted the transaction with a sqlite `RAISE(ABORT)` trigger, which is not
+  portable SQL, so the suite failed on PostgreSQL and MySQL. A driver-independent assertion now
+  records the transaction nesting level at each write and runs on every driver; the sqlite case is
+  kept, gated, for the stronger rollback assertion it can make. Verified by removing the store's
+  transaction: all three drivers go red.
 - The forward-facts migration's `down()` dropped `tenant_id` without dropping its index first,
   so `migrate:rollback` failed on sqlite with *error in index
   password_histories_tenant_id_index after drop column*. MySQL and pgsql drop a column's index

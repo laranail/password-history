@@ -156,6 +156,27 @@ it('never lets an archived hash equal the live credential', function (): void {
         ->and($archived)->not->toContain($live);
 });
 
+it('wraps both writes in one transaction, on every driver', function (): void {
+    $user = user();
+
+    // Driver-independent: record the transaction nesting level at the moment each write to the
+    // package's own tables is issued. A store that opens no transaction of its own issues them at
+    // level 0. This is the assertion that travels -- the rollback case below can only be injected
+    // with sqlite-specific SQL.
+    $levels = [];
+    DB::listen(function ($query) use (&$levels): void {
+        if (str_contains($query->sql, 'password_histories') || str_contains($query->sql, 'password_states')) {
+            $levels[] = DB::transactionLevel();
+        }
+    });
+
+    store()->passwordChanged($user, Hash::make(TestCredentials::password('former')), PasswordOrigin::Chosen);
+
+    // Non-vacuity first: an empty list would satisfy every assertion below it.
+    expect($levels)->not->toBeEmpty()
+        ->and(min($levels))->toBeGreaterThan(0);
+});
+
 it('writes the archive row and the state row together or not at all', function (): void {
     $user = user();
     store()->passwordChanged($user, null, PasswordOrigin::Chosen);
@@ -182,7 +203,11 @@ it('writes the archive row and the state row together or not at all', function (
     // the state row does not know was superseded.
     expect(PasswordHistory::query()->count())->toBe($before)
         ->and(PasswordState::query()->value('origin'))->toBe($stateBefore);
-});
+})->skip(
+    fn (): bool => DB::connection()->getDriverName() !== 'sqlite',
+    'The failure is injected with a sqlite trigger (RAISE(ABORT)), which is not portable SQL. '
+    . 'The transaction-level assertion above carries this property on every driver.',
+);
 
 /* ------------------------------------------------------------------ *
  * The forced-change flag.
