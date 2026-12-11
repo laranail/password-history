@@ -12,15 +12,19 @@ The package installs from the laranail VCS repositories and ships three migratio
 | Database | sqlite, mysql, pgsql |
 
 The schema uses no driver-specific column type or index feature: `morphs`, a `string(64)` index,
-one composite unique and `timestamps`, all portable. **CI currently runs the suite on sqlite
-only**, so mysql and pgsql are supported by construction rather than proven on every commit.
+one composite unique and `timestamps`, all portable.
 
-That gap is worth knowing about for one specific reason. The store upserts against the
-`(user_type, user_id)` unique index, and sqlite and pgsql *force* the index and the call site to
-agree — changing the index makes every write fail loudly. MySQL's `ON DUPLICATE KEY UPDATE`
+The logic suite runs on sqlite, which is fast and proves the behaviour. The **schema** is proved
+separately: a `migrations` job runs every migration up and down against a real MySQL 8.4 and
+PostgreSQL 17, and asserts the live PDO driver matches what it was told to use, so a leg whose
+configuration never reached PHP fails instead of silently re-running the sqlite suite.
+
+Per-driver coverage earns its keep for one specific reason. The store upserts against the
+`(user_type, user_id)` unique index; sqlite and pgsql *force* the index and the call site to agree,
+because changing the index makes every write fail loudly. MySQL's `ON DUPLICATE KEY UPDATE`
 ignores the stated columns and uses whatever unique keys exist, so there the same mistake would
-silently duplicate rows instead. The index is pinned by a test for that reason, and
-[password state](tools/password-state.md) carries the measurement.
+silently duplicate rows instead. That is why the duplicate-row refusal is asserted on each driver
+rather than once, and [password state](tools/password-state.md) carries the measurement.
 
 ## Install
 

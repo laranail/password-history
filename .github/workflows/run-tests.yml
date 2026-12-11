@@ -71,3 +71,89 @@ jobs:
 
       - name: Run tests
         run: vendor/bin/pest --ci
+
+  # The suite above runs on sqlite, which is fast and proves the logic. It cannot prove the
+  # SCHEMA: this package ships migrations, so the family rule asks that they run up and down
+  # on every driver it claims to support. This job does only that, on one PHP and one OS, so
+  # it adds two cells rather than multiplying the matrix above by three.
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - driver: mysql
+            image: mysql:8.4
+          - driver: pgsql
+            image: postgres:17
+
+    name: migrations - ${{ matrix.driver }}
+
+    services:
+      mysql:
+        # A service is started for both cells; the unused one costs a container and is
+        # never connected to. GitHub has no conditional `services`, and an empty `image`
+        # is a workflow error, so the alternative is two near-identical jobs.
+        image: ${{ matrix.driver == 'mysql' && matrix.image || 'mysql:8.4' }}
+        env:
+          MYSQL_DATABASE: password_history
+          # A service container is started before any step runs, so this cannot come from
+          # a secret. It is a throwaway used nowhere else, which is what the family rule
+          # requires of a CI service password.
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+      postgres:
+        image: ${{ matrix.driver == 'pgsql' && matrix.image || 'postgres:17' }}
+        env:
+          POSTGRES_DB: password_history
+          # trust auth rather than a password literal. A service container starts before any
+          # step runs, so its credentials cannot come from a secret -- the family rule allows a
+          # throwaway literal here, but a value that looks like a credential is one more thing a
+          # scanner has to be taught to ignore, and this container is reachable only from its
+          # own job. Nothing to assign, nothing to except.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd=pg_isready
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          extensions: dom, curl, libxml, mbstring, zip, fileinfo, pdo_mysql, pdo_pgsql
+          coverage: none
+
+      - name: Drop cached laranail archives
+        shell: bash
+        run: rm -rf "$(composer config cache-files-dir)/laranail"
+
+      - name: Install dependencies
+        run: composer update --prefer-stable --prefer-dist --no-interaction
+
+      - name: Run the migrations up and down
+        env:
+          DB_CONNECTION: ${{ matrix.driver }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ matrix.driver == 'mysql' && '3306' || '5432' }}
+          DB_DATABASE: password_history
+          DB_USERNAME: ${{ matrix.driver == 'mysql' && 'root' || 'postgres' }}
+          # Both containers accept a passwordless connection: MYSQL_ALLOW_EMPTY_PASSWORD and
+          # POSTGRES_HOST_AUTH_METHOD=trust above.
+        # MigrationsTest's first case asserts the live PDO driver equals DB_CONNECTION, so a
+        # cell whose env never reached PHP fails here instead of re-running the sqlite suite
+        # and reporting this driver as covered.
+        run: vendor/bin/pest --ci tests/MigrationsTest.php

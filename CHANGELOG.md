@@ -47,11 +47,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `config()`, never `env()`, so `config:cache` cannot shut the hatch. See
   [rollback](docs/tools/rollback.md).
 
+- A `migrations` CI job running every migration up **and** down against a real MySQL 8.4 and
+  PostgreSQL 17, which the family rule asks of a package shipping migrations. It asserts the live
+  PDO driver matches the one it was told to use, so a leg whose environment never reached PHP
+  fails rather than re-running the sqlite suite and reporting the driver as covered. It is a
+  separate job on one PHP and one OS, so it adds two cells instead of tripling the existing
+  matrix. `tests/TestCase.php` honours `DB_CONNECTION`.
 - A docs-conformance guard, from `laranail/package-tools`' own `AssertsDocsConformance`, rather
   than a hand-rolled copy. It caught a pre-existing defect on its first run: `docs/tools/prune.md`
   opened with a code fence instead of a one-line summary.
 - [Upgrading](docs/upgrading.md), covering the move off the published users-table migration, the
   backfill, and the full list of what still works unchanged.
+
+### Fixed
+
+- The forward-facts migration's `down()` dropped `tenant_id` without dropping its index first,
+  so `migrate:rollback` failed on sqlite with *error in index
+  password_histories_tenant_id_index after drop column*. MySQL and pgsql drop a column's index
+  with the column, so the strictest driver dictates the order. Found by the new per-driver
+  migration test on its first run — no amount of sqlite logic testing would have reached it,
+  because nothing else rolls back.
 
 ### Deprecated
 

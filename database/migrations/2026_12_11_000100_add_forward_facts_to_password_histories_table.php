@@ -79,6 +79,19 @@ return new class extends Migration
             return;
         }
 
+        // The index on tenant_id is dropped in its own statement, BEFORE the column.
+        // sqlite refuses the drop otherwise -- "error in index
+        // password_histories_tenant_id_index after drop column" -- because it rebuilds the
+        // table and re-checks every index against the new column set. MySQL and pgsql drop
+        // a column's index with the column, so this is the strictest driver dictating the
+        // order rather than a preference. Guarded by hasIndex, since an application that
+        // added its own tenant_id column need not have indexed it.
+        if (in_array('tenant_id', $present, true) && $schema->hasIndex($name, ['tenant_id'])) {
+            $schema->table($name, static function (Blueprint $table): void {
+                $table->dropIndex(['tenant_id']);
+            });
+        }
+
         $schema->table($name, static function (Blueprint $table) use ($present): void {
             $table->dropColumn($present);
         });
