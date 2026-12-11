@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
+use Simtabi\Laranail\PasswordHistory\Support\RollbackGuard;
 
 return new class extends Migration
 {
@@ -39,6 +40,8 @@ return new class extends Migration
 
     public function down(): void
     {
+        RollbackGuard::assertPermitted('drop the archived password hashes');
+
         $table = config('laranail.password-history.table', 'password_histories');
         $connection = config('laranail.password-history.connection');
 

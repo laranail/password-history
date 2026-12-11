@@ -22,16 +22,20 @@ final class PruneCommand extends Command
 
     protected $signature = 'laranail::password-history.prune
         {--user= : Prune one user by id; omit for all}
-        {--keep= : Override the configured keep-N}';
+        {--keep= : Override the configured keep-N}
+        {--model= : The user model to prune; defaults to the application auth provider\'s model}';
 
     protected $description = 'Trim stored password history to the newest keep-N entries per user.';
 
     public function handle(PasswordHistoryStore $store): int
     {
-        $model = config('laranail.password-history.model');
+        // The application already records its user model, in the framework's own auth config. A
+        // second key of ours restating it was a hidden input: three readers, and the one in
+        // UnusedPassword passed the rule silently when the key was wrong.
+        $model = $this->option('model') ?? config('auth.providers.users.model');
 
         if (! is_string($model) || ! is_subclass_of($model, Model::class)) {
-            $this->error('laranail.password-history.model does not name an Eloquent model.');
+            $this->error('No Eloquent user model: pass --model, or set auth.providers.users.model.');
 
             return self::FAILURE;
         }

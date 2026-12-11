@@ -115,7 +115,7 @@ final class UnusedPassword implements DataAwareRule, ValidationRule
                 return null;
             }
 
-            $model = config('laranail.password-history.model');
+            $model = config('auth.providers.users.model');
 
             if (! is_string($model) || ! is_subclass_of($model, Model::class)) {
                 return null;

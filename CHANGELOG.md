@@ -7,6 +7,97 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+
+### Removed
+
+- The `model` and `password_column` config keys, deprecated one release ago, on the owner's
+  instruction. Neither has a replacement in this package's config, because both restated
+  something already available: the application's user model is `auth.providers.users.model`,
+  which the framework already holds, and the password column is answered by
+  `Authenticatable::getAuthPasswordName()` on the contract. The prune command gains `--model`
+  to override the former; `PasswordChangeObserver` is unchanged and now registered from the auth
+  provider's model. The pair is the case for the rule: the shipped `model` default was
+  `App\Models\User`, so in any application whose user model sits elsewhere the key silently did
+  not apply -- including this package's own test harness, which is why no test exercised it.
+  `tests/Architecture/RemovedConfigKeysTest.php` fails if either name returns to `src`, `config`
+  or `database`, and asserts the number of files it inspected. **Action on upgrade**: delete
+  either key if you set it; see [upgrading](docs/upgrading.md) for the one case that needs more.
+
+### Added
+
+- **The package owns every per-user password fact.** A new `password_states` table holds one row per
+  authenticatable — when the current password was set, whether the holder chose it or it was
+  generated, and whether a change has been forced, with the reason. A consumer adds
+  `HasPasswordHistory` and nothing else: no `vendor:publish`, no migration against their own `users`
+  table, no observer to register. This replaces a published migration that added
+  `password_set_at` and `password_change_required_at` to the consumer's `users` table, where every
+  reader had to treat "the column is not there" as a third state. See
+  [password state](docs/tools/password-state.md).
+- `PasswordStateStore`, `PasswordHistoryTenancy` and `TenantResolver`, as separate interfaces
+  discovered with `instanceof` rather than methods added to `PasswordHistoryStore` — so a store
+  written against v0.1.0 keeps compiling and keeps working, and the trait degrades rather than
+  claiming a flag it could not record.
+- `Support\PasswordSnapshot` (never null) and `Support\PasswordOrigin`, plus the trait's
+  `passwordState()` relation, `passwordSnapshot()`, `passwordSetAt()`, `hasChosenPassword()`,
+  `requirePasswordChange()`, `clearPasswordChangeRequirement()`, `passwordChangeRequired()` and
+  `passwordChangedAt()`.
+- **`tenant_id` on both tables**, nullable, with `NullTenantResolver` (the default, storing NULL, so
+  a non-tenant application is unchanged) and `UserColumnTenantResolver` for single-database
+  tenancy. Plus `forgetTenant()`, so a tenant's deletion takes its credential history with it. Any
+  other tenancy model writes one class: [multi-tenancy](docs/recipes/tenancy.md). The column is
+  metadata, never a lookup key — the store's queries stay keyed on `(user_type, user_id)` so a
+  purge with no tenancy context still finds every row.
+- **The archive rows carry the facts of the password they hold**: nullable `set_at` and `origin`,
+  copied off the state row as that password is superseded, so a row reads *set at `set_at`, origin
+  `origin`, replaced at `created_at`*. The hashes still go backward only — a row appears once its
+  password has stopped being current — because the archive "adds no new secret material" only while
+  the live credential is never in it.
+- **`laranail/package-tools` floor raised to `^0.1.18`**, which is where the shared `RollbackGuard`
+  ships. Raised in the same change that starts depending on it, per the family rule — a
+  `prefer-lowest` resolve on an older package-tools would otherwise find no such class. **This
+  package cannot be released before package-tools `v0.1.18` exists.**
+- **Both `down()` methods refuse a rollback** outside `local`/`development`/`dev`/`testing`, through
+  the shared guard in `laranail/package-tools`. They drop every archived hash and clear every
+  forced-change flag, so an account flagged as breached would silently stop being asked to change
+  its password. Override with `LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED=true`; read through
+  `config()`, never `env()`, so `config:cache` cannot shut the hatch. See
+  [rollback](docs/tools/rollback.md).
+
+- A `migrations` CI job running every migration up **and** down against a real MySQL 8.4 and
+  PostgreSQL 17, which the family rule asks of a package shipping migrations. It asserts the live
+  PDO driver matches the one it was told to use, so a leg whose environment never reached PHP
+  fails rather than re-running the sqlite suite and reporting the driver as covered. It is a
+  separate job on one PHP and one OS, so it adds two cells instead of tripling the existing
+  matrix. `tests/TestCase.php` honours `DB_CONNECTION`.
+- A docs-conformance guard, from `laranail/package-tools`' own `AssertsDocsConformance`, rather
+  than a hand-rolled copy. It caught a pre-existing defect on its first run: `docs/tools/prune.md`
+  opened with a code fence instead of a one-line summary.
+- [Upgrading](docs/upgrading.md), covering the move off the published users-table migration, the
+  backfill, and the full list of what still works unchanged.
+
+### Fixed
+
+- The atomicity guard asserted the transaction with a sqlite `RAISE(ABORT)` trigger, which is not
+  portable SQL, so the suite failed on PostgreSQL and MySQL. A driver-independent assertion now
+  records the transaction nesting level at each write and runs on every driver; the sqlite case is
+  kept, gated, for the stronger rollback assertion it can make. Verified by removing the store's
+  transaction: all three drivers go red.
+- The forward-facts migration's `down()` dropped `tenant_id` without dropping its index first,
+  so `migrate:rollback` failed on sqlite with *error in index
+  password_histories_tenant_id_index after drop column*. MySQL and pgsql drop a column's index
+  with the column, so the strictest driver dictates the order. Found by the new per-driver
+  migration test on its first run — no amount of sqlite logic testing would have reached it,
+  because nothing else rolls back.
+
+### Deprecated
+
+- `laranail.password-history.model` — nothing needs it. The trait carries every registration, which
+  retires the separately-registered observer. Still honoured where it is set; removal no earlier
+  than 1.0.
+- `laranail.password-history.password_column` — `Authenticatable::getAuthPasswordName()` answers
+  this itself, so a user model that renamed its column is handled without configuration. Still
+  honoured where it is set; removal no earlier than 1.0.
+
 ### Changed
 
 - The password-histories migration creates its table only when it is missing, so running it twice, or on a database that already

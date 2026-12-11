@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Simtabi\Laranail\PasswordHistory\Tenancy\NullTenantResolver;
 use Simtabi\Laranail\PasswordHistory\Stores\EloquentPasswordHistoryStore;
 
 /*
@@ -18,11 +19,9 @@ return [
 
     'table' => 'password_histories',
 
-    // The user model the trait lives on — the prune command and the opt-in
-    // observer both read this.
-    'model' => 'App\Models\User',
-
-    'password_column' => 'password',
+    // The per-account facts: when the current password was set, where it came
+    // from, and whether a change has been forced. One row per authenticatable.
+    'states_table' => 'password_states',
 
     // The opt-in observer: record automatically when the password column
     // changes on save. Explicit recordPassword() at the point of change is
@@ -30,7 +29,37 @@ return [
     // reset flow.
     'record_on_save' => false,
 
+    // One connection for BOTH tables, deliberately. A password change writes the
+    // archive row and the state row in one transaction, and two configurable
+    // connections make that transaction impossible.
     'connection' => null,
+
+    /*
+     * Multi-tenancy. The default stores NULL, so a non-tenant application behaves
+     * exactly as it did before `tenant_id` existed.
+     *
+     * UserColumnTenantResolver covers single-database tenancy by reading the column
+     * below off the user model. Tenant-per-database and ambient-context tenancy get
+     * a one-class recipe in docs/recipes/tenancy.md rather than a shipped adapter.
+     *
+     * The tenant is resolved at WRITE time and stamped on the row; nothing reads it
+     * to find rows, so a purge months later finds them in any tenancy context.
+     */
+    'tenancy' => [
+        'resolver'    => NullTenantResolver::class,
+        'user_column' => 'tenant_id',
+    ],
+
+    /*
+     * The rollback escape hatch. These migrations' down() methods drop every
+     * archived hash and clear every forced-change flag, and the rows do not come
+     * back with the schema — so outside local/development/dev/testing they refuse
+     * unless this is true. Read with config(), never env(), so `config:cache`
+     * cannot shut the hatch.
+     */
+    'rollback' => [
+        'allowed' => env('LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED', false),
+    ],
 
     /*
      * What the reuse rule does when the history store itself errors.
