@@ -55,11 +55,11 @@ A `prefer-lowest` resolve on an older package-tools finds no such class, so the 
 in the same release that depends on it. `composer update` handles it; a pinned lockfile needs
 `composer update laranail/package-tools`.
 
-## The rollback guard moved to the shared migration guard
+## The rollback guard moved to the shared migration guard, and the old one is gone
 
-The migrations no longer call `Support\RollbackGuard::assertPermitted()` from their `down()` methods.
-Each is marked `#[Destructive]`, and the package registers `laranail/package-tools`' `GuardMigrations`
-listener on the migrator's `MigrationStarted` event. What an operator sees:
+The migrations no longer call a guard from their `down()` methods. Each is marked `#[Destructive]`,
+and the package registers `laranail/package-tools`' `GuardMigrations` listener on the migrator's
+`MigrationStarted` event. What an operator sees:
 
 | Before | After |
 |---|---|
@@ -67,14 +67,16 @@ listener on the migrator's `MigrationStarted` event. What an operator sees:
 | four permitted environments | the shared sixteen: local, test and throwaway names; `staging`, `uat` and `qa` still refused |
 | `rollback.allowed` | `guard.rollback.allowed`, **same variable**: `LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED` |
 
+**Removed**: the `Support\RollbackGuard` class and the top-level `rollback.allowed` config key. The class
+was one release old and nothing in the family called it once the migrations moved, which was checked
+across every laranail and simtabi package before it was deleted.
+
 **Action on upgrade**: none if you set the variable in the environment file. If you edited a published
 `config/laranail-password-history.php` and set `rollback.allowed` to `true` there, move it to
-`guard.rollback.allowed`. The old key is still present and still read by `Support\RollbackGuard`, but the
-migrations no longer consult it, so a literal `true` left under the old key now refuses. That is the
-safe direction to fail in: it refuses a rollback rather than permitting one.
-
-`Support\RollbackGuard` is deprecated and frozen, not removed. It still answers as it did, so a caller
-that reaches it directly keeps working. Earliest removal: 1.0.
+`guard.rollback.allowed`; the old key is ignored, so a literal `true` left under it refuses a rollback
+rather than permitting one, which is the safe direction to fail in. If your own code calls
+`Simtabi\Laranail\PasswordHistory\Support\RollbackGuard`, it will no longer resolve: use
+`laranail/package-tools`' `Database\MigrationGuard` instead.
 
 ## `migrate:rollback` now refuses outside development
 

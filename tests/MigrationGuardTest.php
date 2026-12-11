@@ -159,7 +159,7 @@ it('does not guard the forward direction unless asked', function (): void {
     expect(true)->toBeTrue();
 });
 
-it('has no migration calling the frozen RollbackGuard any more', function (): void {
+it('has no migration calling a guard of its own any more', function (): void {
     $files = (array) glob(__DIR__ . '/../database/migrations/*.php');
 
     // Assert the size of what was inspected: a glob that stopped matching would report a clean tree.

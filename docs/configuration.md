@@ -17,7 +17,6 @@ All keys live under the flat `laranail.password-history.*`; the publishable file
 | `guard.migrate.guarded` | `false` | Whether a destructive migrate is refused (`LARANAIL_PASSWORD_HISTORY_MIGRATE_GUARDED`) |
 | `guard.migrate.allowed` | `false` | Permits it when guarded (`LARANAIL_PASSWORD_HISTORY_MIGRATE_ALLOWED`) |
 | `guard.migrate.environments` | `MigrationGuard::DEFAULT_ENVIRONMENTS` | Environments a guarded migrate is permitted in |
-| `rollback.allowed` | `false` | **Deprecated 0.2.0.** Superseded by `guard.rollback.allowed`, which reads the same variable; only the frozen `Support\RollbackGuard` still reads it |
 | `record_on_save` | `false` | The opt-in observer |
 | `connection` | `null` | Database connection |
 | `on_store_error` | `'fail'` | `'fail'` = fail closed (default); `'degrade'` = report and pass |

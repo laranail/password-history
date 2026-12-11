@@ -68,9 +68,9 @@ it('keeps the config file var_export-serializable, or config:cache throws', func
     $exported = var_export($config, true);
 
     expect($exported)->not->toContain('Closure')
-        ->and($config)->toHaveKeys(['keep', 'store', 'table', 'states_table', 'connection', 'tenancy', 'rollback'])
+        ->and($config)->toHaveKeys(['keep', 'store', 'table', 'states_table', 'connection', 'tenancy', 'guard'])
         ->and($config['tenancy'])->toHaveKeys(['resolver', 'user_column'])
-        ->and($config['rollback'])->toHaveKey('allowed');
+        ->and($config['guard']['rollback'])->toHaveKey('allowed');
 });
 
 it('ships no key restating what the framework or a contract already holds', function (): void {

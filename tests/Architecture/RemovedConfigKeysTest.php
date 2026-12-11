@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 /**
- * `model` and `password_column` were removed in 0.1.2. Both were hidden inputs restating
+ * `model`, `password_column` and the pre-guard `rollback.allowed` key (with `Support\RollbackGuard`)
+ * were removed in 0.1.2. Both were hidden inputs restating
  * something the framework or a contract already held: the application's user model lives in
  * `auth.providers.users.model`, and the password column is answered by
  * `Authenticatable::getAuthPasswordName()`.
@@ -36,7 +37,7 @@ it('reads neither removed config key, anywhere', function (): void {
     foreach ($files as $file) {
         $code = (string) file_get_contents($file);
 
-        foreach (['password-history.model', 'password_column'] as $key) {
+        foreach (['password-history.model', 'password_column', 'password-history.rollback.allowed', 'Support\\RollbackGuard'] as $key) {
             if (str_contains($code, $key)) {
                 $offenders[] = str_replace($root . '/', '', $file) . " reads {$key}";
             }
