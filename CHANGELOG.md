@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The password-histories migration creates its table only when it is missing, so running it twice, or on a database that already
+  has the table, is safe. File name unchanged, so nothing runs again.
+
 ## [0.1.1] - 2026-12-10
 
 ### Changed

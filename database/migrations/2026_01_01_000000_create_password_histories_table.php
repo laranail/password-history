@@ -13,8 +13,16 @@ return new class extends Migration
         $table = config('laranail.password-history.table', 'password_histories');
         $connection = config('laranail.password-history.connection');
 
-        Schema::connection(is_string($connection) ? $connection : null)->create(
-            is_string($table) ? $table : 'password_histories',
+        // Created only when absent, so running this twice, or on a database that already has the table, is safe.
+        $name = is_string($table) ? $table : 'password_histories';
+        $schema = Schema::connection(is_string($connection) ? $connection : null);
+
+        if ($schema->hasTable($name)) {
+            return;
+        }
+
+        $schema->create(
+            $name,
             function (Blueprint $table): void {
                 $table->id();
                 // A morph, not a foreign key: several authenticatable models
