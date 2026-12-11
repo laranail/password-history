@@ -47,6 +47,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `config()`, never `env()`, so `config:cache` cannot shut the hatch. See
   [rollback](docs/tools/rollback.md).
 
+- A docs-conformance guard, from `laranail/package-tools`' own `AssertsDocsConformance`, rather
+  than a hand-rolled copy. It caught a pre-existing defect on its first run: `docs/tools/prune.md`
+  opened with a code fence instead of a one-line summary.
+- [Upgrading](docs/upgrading.md), covering the move off the published users-table migration, the
+  backfill, and the full list of what still works unchanged.
+
 ### Deprecated
 
 - `laranail.password-history.model` — nothing needs it. The trait carries every registration, which

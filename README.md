@@ -78,6 +78,7 @@ closed** by default — a password change is a security operation.
 - [Getting started](docs/getting-started.md) — the change-flow in full, signup vs change
 - [Configuration](docs/configuration.md) — keep-N, the store binding, the failure policy
 - [Architecture](docs/architecture.md) — why a morph, why fail-closed, why `Hash::check()` loops
+- [Upgrading](docs/upgrading.md) — from the published users-table migration, and what still works
 - [Release](docs/release.md) — versioning and tags
 
 ### Reference

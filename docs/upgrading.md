@@ -1,0 +1,99 @@
+# Upgrading
+
+What changes when the package starts owning its own password state, and what keeps working
+untouched.
+
+## From the published users-table migration
+
+Before, a consumer who wanted `password_set_at` or `password_change_required_at` published a
+migration that added those columns to their own `users` table. Because that step was optional,
+every reader had to treat *the column is not there* as a third state beside true and false, and
+`laranail/authkit` probed for it with `hasColumn()` on nine call sites.
+
+Now the package owns a `password_states` table and the trait is the whole integration:
+
+```php
+use Simtabi\Laranail\PasswordHistory\Concerns\HasPasswordHistory;
+
+class User extends Authenticatable
+{
+    use HasPasswordHistory;
+}
+```
+
+```bash
+composer update laranail/password-history
+php artisan migrate
+```
+
+Nothing to publish, no observer to register, no migration against your own `users` table.
+
+### If you already ran that published migration
+
+**Leave the columns where they are.** This package neither reads nor writes them, and nothing
+here drops them — removing a column from your own `users` table is your decision, not an upgrade
+step. Backfill the state rows from them when you want the history to start populated:
+
+```php
+User::query()->whereNotNull('password_set_at')->eachById(function (User $user): void {
+    $user->passwordState()->updateOrCreate([], [
+        'set_at'                 => $user->password_set_at,
+        'change_required_at'     => $user->password_change_required_at,
+        'origin'                 => null,   // unknown for a backfilled row
+    ]);
+});
+```
+
+`origin` stays null on a backfilled row, because nothing recorded whether the holder chose that
+password or it was generated. `hasChosenPassword()` answers `false` for an unknown origin, so
+treat a backfill as *unknown*, not as *chosen*.
+
+## The package-tools floor moved to `^0.1.18`
+
+The rollback guard is shared with `laranail/authkit`, so it lives in `laranail/package-tools`.
+A `prefer-lowest` resolve on an older package-tools finds no such class, so the floor is raised
+in the same release that depends on it. `composer update` handles it; a pinned lockfile needs
+`composer update laranail/package-tools`.
+
+## `migrate:rollback` now refuses outside development
+
+Both of this package's `down()` methods throw outside `local`, `development`, `dev` and
+`testing`. They drop every archived hash and clear every forced-change flag, so an account
+flagged as breached would silently stop being asked to change its password. Set
+`LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED=true` if it really is intended, and take a backup
+first. See [rollback](tools/rollback.md).
+
+## Nothing in the v0.1.0 surface changed
+
+| Still works, unchanged | Note |
+|---|---|
+| `PasswordHistoryStore` | Not widened. The new facts are separate interfaces found with `instanceof` |
+| A store you wrote yourself | Keeps compiling and keeps working; the trait degrades rather than claiming a flag it could not record |
+| `recordPassword($hash)` | `$origin` is an added optional parameter |
+| `hasUsedPassword()`, `changedAt()` | Untouched |
+| `UnusedPassword` | Untouched |
+| `PasswordChangeObserver` | Untouched, and still registered from the `model` key |
+| The `laranail::password-history.prune` command | Gains `--tenant`; otherwise unchanged |
+
+A store bound before this release keeps being used. `requirePasswordChange()` returns `false`
+against such a store rather than reporting a flag it had nowhere to write, and
+`passwordSnapshot()` returns the empty snapshot.
+
+## Two config keys are deprecated, and both still work
+
+| Key | Why | Replacement |
+|---|---|---|
+| `model` | The trait carries every registration, which retires the separately-registered observer | The trait; `--model` on the prune command |
+| `password_column` | `Authenticatable::getAuthPasswordName()` answers this itself | `$user->getAuthPasswordName()` |
+
+Both are still read where they are set. Removal is no earlier than 1.0.
+
+## Tenancy is opt-in and off by default
+
+`tenant_id` is nullable on both tables and the default resolver stores NULL, so a non-tenant
+application behaves exactly as it did before the column existed. See
+[multi-tenancy](recipes/tenancy.md) to switch it on.
+
+---
+
+[← Docs index](../README.md#documentation)
