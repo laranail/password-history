@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\PasswordHistory\Providers;
 
+use Illuminate\Contracts\Events\Dispatcher;
 use Simtabi\Laranail\Package\Tools\Package;
+use Illuminate\Database\Events\MigrationStarted;
 use Simtabi\Laranail\PasswordHistory\Rules\UnusedPassword;
+use Simtabi\Laranail\Package\Tools\Database\MigrationGuard;
 use Simtabi\Laranail\PasswordHistory\Commands\PruneCommand;
+use Simtabi\Laranail\Package\Tools\Database\GuardedOperation;
+use Simtabi\Laranail\Package\Tools\Listeners\GuardMigrations;
 use Simtabi\Laranail\PasswordHistory\Contracts\TenantResolver;
 use Simtabi\Laranail\PasswordHistory\Tenancy\NullTenantResolver;
 use Simtabi\Laranail\PasswordHistory\Contracts\PasswordStateStore;
@@ -69,6 +74,7 @@ class PasswordHistoryServiceProvider extends PackageServiceProvider
     {
         $this->loadMigrationsFrom($this->packagePath('database/migrations'));
 
+        $this->registerMigrationGuard();
         $this->registerObserver();
         $this->registerValidationBridge();
 
@@ -85,6 +91,29 @@ class PasswordHistoryServiceProvider extends PackageServiceProvider
 
             $this->commands([PruneCommand::class]);
         }
+    }
+
+    /**
+     * Refuse a destructive migration step outside the environments that rebuild their schema.
+     *
+     * The rules live in `laranail/package-tools` and are shared with authkit, so this supplies only
+     * what names this package in a refusal: the owner, the config block and the environment-variable
+     * prefix. The prefix is chosen so the override is still `LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED`,
+     * the variable operators already set. The listener claims every migration under this package's
+     * own directory, so the migrations carry no guard call of their own.
+     */
+    private function registerMigrationGuard(): void
+    {
+        $this->app->make(Dispatcher::class)->listen(MigrationStarted::class, [new GuardMigrations(
+            migrationsPath: $this->packagePath('database/migrations'),
+            guard: static fn (GuardedOperation $operation): MigrationGuard => MigrationGuard::fromConfig(
+                owner: 'laranail/password-history',
+                configKey: 'laranail.password-history.guard',
+                operation: $operation,
+                envPrefix: 'LARANAIL_PASSWORD_HISTORY',
+            ),
+            defaultConsequence: 'it drops password history that cannot be rebuilt from the schema',
+        ), 'handle']);
     }
 
     /** The opt-in observer (config `record_on_save`) on the application's own user model. */

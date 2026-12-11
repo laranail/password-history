@@ -5,9 +5,9 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
-use Simtabi\Laranail\PasswordHistory\Support\RollbackGuard;
+use Simtabi\Laranail\Package\Tools\Attributes\Destructive;
 
-return new class extends Migration
+return new #[Destructive(consequence: 'this drops the password state, including every forced-change flag')] class extends Migration
 {
     public function up(): void
     {
@@ -73,8 +73,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        RollbackGuard::assertPermitted('drop the password state table');
-
         Schema::connection($this->connection())->dropIfExists($this->table());
     }
 

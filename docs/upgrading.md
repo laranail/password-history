@@ -55,6 +55,27 @@ A `prefer-lowest` resolve on an older package-tools finds no such class, so the 
 in the same release that depends on it. `composer update` handles it; a pinned lockfile needs
 `composer update laranail/package-tools`.
 
+## The rollback guard moved to the shared migration guard
+
+The migrations no longer call `Support\RollbackGuard::assertPermitted()` from their `down()` methods.
+Each is marked `#[Destructive]`, and the package registers `laranail/package-tools`' `GuardMigrations`
+listener on the migrator's `MigrationStarted` event. What an operator sees:
+
+| Before | After |
+|---|---|
+| `RuntimeException` from a call inside `down()` | `MigrationRefused` (still a `RuntimeException`) from the migrator's event |
+| four permitted environments | the shared sixteen: local, test and throwaway names; `staging`, `uat` and `qa` still refused |
+| `rollback.allowed` | `guard.rollback.allowed`, **same variable**: `LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED` |
+
+**Action on upgrade**: none if you set the variable in the environment file. If you edited a published
+`config/laranail-password-history.php` and set `rollback.allowed` to `true` there, move it to
+`guard.rollback.allowed`. The old key is still present and still read by `Support\RollbackGuard`, but the
+migrations no longer consult it, so a literal `true` left under the old key now refuses. That is the
+safe direction to fail in: it refuses a rollback rather than permitting one.
+
+`Support\RollbackGuard` is deprecated and frozen, not removed. It still answers as it did, so a caller
+that reaches it directly keeps working. Earliest removal: 1.0.
+
 ## `migrate:rollback` now refuses outside development
 
 Both of this package's `down()` methods throw outside `local`, `development`, `dev` and

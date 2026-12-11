@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Simtabi\Laranail\Package\Tools\Database\MigrationGuard;
 use Simtabi\Laranail\PasswordHistory\Tenancy\NullTenantResolver;
 use Simtabi\Laranail\PasswordHistory\Stores\EloquentPasswordHistoryStore;
 
@@ -51,11 +52,34 @@ return [
     ],
 
     /*
-     * The rollback escape hatch. These migrations' down() methods drop every
-     * archived hash and clear every forced-change flag, and the rows do not come
-     * back with the schema — so outside local/development/dev/testing they refuse
-     * unless this is true. Read with config(), never env(), so `config:cache`
-     * cannot shut the hatch.
+     * The migration guard. These migrations' down() methods drop every archived
+     * hash and clear every forced-change flag, and the rows do not come back with
+     * the schema -- so a rollback is refused outside the environments that rebuild
+     * their schema, unless `allowed` is true. A destructive migrate is not guarded
+     * by default: a reviewed deploy is entitled to run one.
+     *
+     * `allowed` is read with config(), never env(), so `config:cache` cannot shut
+     * the hatch. `environments` replaces the default list; staging, uat and qa are
+     * never in it, because they are shared and hold data nobody can rebuild.
+     */
+    'guard' => [
+        'rollback' => [
+            'guarded'      => true,
+            'allowed'      => env('LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED', false),
+            'environments' => MigrationGuard::DEFAULT_ENVIRONMENTS,
+        ],
+
+        'migrate' => [
+            'guarded'      => env('LARANAIL_PASSWORD_HISTORY_MIGRATE_GUARDED', false),
+            'allowed'      => env('LARANAIL_PASSWORD_HISTORY_MIGRATE_ALLOWED', false),
+            'environments' => MigrationGuard::DEFAULT_ENVIRONMENTS,
+        ],
+    ],
+
+    /*
+     * @deprecated 0.2.0 Superseded by `guard.rollback`, which reads the same
+     * environment variable. Only the frozen Support\RollbackGuard still reads this
+     * key; the migrations no longer do. Earliest removal: 1.0.
      */
     'rollback' => [
         'allowed' => env('LARANAIL_PASSWORD_HISTORY_ROLLBACK_ALLOWED', false),

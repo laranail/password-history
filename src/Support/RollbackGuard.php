@@ -18,6 +18,14 @@ use Simtabi\Laranail\Package\Tools\Support\RollbackGuard as Shared;
  * The rules live in `laranail/package-tools` so authkit and this package share one file; this class
  * supplies the three strings that make the refusal name this package, and exists at all so the call
  * text in a `down()` stays this package's own.
+ *
+ * @deprecated 0.2.0 The migrations no longer call this: they carry `#[Destructive]` and the package
+ *             registers `laranail/package-tools`' `GuardMigrations` listener, configured under
+ *             `laranail.password-history.guard`. Still works, and reads the old
+ *             `laranail.password-history.rollback.allowed` key, for a caller that reaches it
+ *             directly. Frozen, not delegating: its message and its four-entry environment list
+ *             are asserted by committed tests, and routing it through the new guard would change
+ *             both. Earliest removal: 1.0.
  */
 final class RollbackGuard
 {
