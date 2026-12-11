@@ -18,6 +18,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * authenticatable models (users, admins) share one table, and the purge
  * on user deletion is the trait's job rather than a constraint's (a morph
  * cannot cascade).
+ *
+ * **`set_at` here describes the password THIS ROW holds**, copied off the state row at the moment
+ * that password was superseded — so a row reads: set at `set_at`, origin `origin`, replaced at
+ * `created_at`, a complete per-password lifetime. `PasswordState` owns the same-named fact for the
+ * password that is current NOW. Neither is a copy of the other; said in both docblocks, because
+ * the two looking alike is how a second owner gets invented later.
  */
 class PasswordHistory extends Model
 {
@@ -27,6 +33,7 @@ class PasswordHistory extends Model
 
     protected $casts = [
         'created_at' => 'datetime',
+        'set_at'     => 'immutable_datetime',
     ];
 
     public function getTable(): string

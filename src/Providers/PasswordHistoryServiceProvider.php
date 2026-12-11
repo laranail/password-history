@@ -7,6 +7,9 @@ namespace Simtabi\Laranail\PasswordHistory\Providers;
 use Simtabi\Laranail\Package\Tools\Package;
 use Simtabi\Laranail\PasswordHistory\Rules\UnusedPassword;
 use Simtabi\Laranail\PasswordHistory\Commands\PruneCommand;
+use Simtabi\Laranail\PasswordHistory\Contracts\TenantResolver;
+use Simtabi\Laranail\PasswordHistory\Tenancy\NullTenantResolver;
+use Simtabi\Laranail\PasswordHistory\Contracts\PasswordStateStore;
 use Simtabi\Laranail\Package\Tools\Providers\PackageServiceProvider;
 use Simtabi\Laranail\PasswordHistory\Contracts\PasswordHistoryStore;
 use Simtabi\Laranail\PasswordHistory\Observers\PasswordChangeObserver;
@@ -26,9 +29,34 @@ class PasswordHistoryServiceProvider extends PackageServiceProvider
         // The prefixed file with the flat org key, per the family pattern.
         $this->mergeConfigFrom($this->configPath(), 'laranail.password-history');
 
-        // singletonIf: an application (or another package) that bound its
-        // own store wins regardless of provider order.
+        // singletonIf throughout: an application (or another package) that bound
+        // its own implementation wins regardless of provider order.
+        $this->app->singletonIf(TenantResolver::class, function (): TenantResolver {
+            $resolver = config('laranail.password-history.tenancy.resolver', NullTenantResolver::class);
+
+            if (is_string($resolver) && class_exists($resolver)) {
+                $instance = $this->app->make($resolver);
+
+                if ($instance instanceof TenantResolver) {
+                    return $instance;
+                }
+            }
+
+            // A misconfigured resolver must not decide that every row is tenantless and
+            // silently un-scope a tenant's history: fall back to the shipped default,
+            // which is what a non-tenant application gets anyway.
+            return new NullTenantResolver;
+        });
+
         $this->app->singletonIf(PasswordHistoryStore::class, EloquentPasswordHistoryStore::class);
+
+        // The state capability resolves to whatever store is bound, so an application
+        // that bound its own store keeps one object answering both contracts.
+        $this->app->singletonIf(PasswordStateStore::class, function (): PasswordStateStore {
+            $store = $this->app->make(PasswordHistoryStore::class);
+
+            return $store instanceof PasswordStateStore ? $store : $this->app->make(EloquentPasswordHistoryStore::class);
+        });
 
         // The observer MUST be a singleton: Model::observe registers
         // Class@method strings the dispatcher resolves per event, and the

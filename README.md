@@ -85,10 +85,12 @@ closed** by default — a password change is a security operation.
 - [`UnusedPassword`](docs/tools/unused-password.md) — the rule, user resolution, failure policy
 - [The store contract](docs/tools/store.md) — `PasswordHistoryStore`, the Eloquent default, swapping
 - [`laranail::password-history.prune`](docs/tools/prune.md) — the schedulable keep-N sweep
+- [Password state](docs/tools/password-state.md) — the per-account facts, the two tables, and the index that keeps one row
+- [Rollback](docs/tools/rollback.md) — why `migrate:rollback` refuses outside development, and how to allow it
 
 ### Recipes
 
-- [A password reset flow](docs/recipes/reset-flow.md) · [Admin resets another user](docs/recipes/admin-reset.md) · [Your own store](docs/recipes/custom-store.md)
+- [A password reset flow](docs/recipes/reset-flow.md) · [Admin resets another user](docs/recipes/admin-reset.md) · [Your own store](docs/recipes/custom-store.md) · [Multi-tenancy](docs/recipes/tenancy.md)
 
 ## Sister packages
 
