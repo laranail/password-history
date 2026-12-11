@@ -73,14 +73,15 @@ it('keeps the config file var_export-serializable, or config:cache throws', func
         ->and($config['rollback'])->toHaveKey('allowed');
 });
 
-it('keeps the deprecated keys present and honoured rather than removed', function (): void {
+it('ships no key restating what the framework or a contract already holds', function (): void {
     $config = require dirname(__DIR__) . '/config/laranail-password-history.php';
 
-    // Deprecate in place: a consumer reading these keys keeps working. Removal is its own decision,
-    // no earlier than 1.0.
-    expect($config)->toHaveKeys(['model', 'password_column']);
-
-    $file = (string) file_get_contents(dirname(__DIR__) . '/config/laranail-password-history.php');
-
-    expect($file)->toContain('@deprecated');
+    // `model` and `password_column` were deprecated in 0.1.1 and removed in 0.1.2 on the owner's
+    // instruction. Both restated something already available: the application's user model is in
+    // `auth.providers.users.model`, and the column is answered by getAuthPasswordName().
+    expect($config)->not->toHaveKey('model')
+        ->and($config)->not->toHaveKey('password_column')
+        // Non-vacuity: the file still parses to a populated array, so the assertions above are
+        // not passing against an empty config.
+        ->and($config)->toHaveKeys(['keep', 'store', 'table', 'states_table', 'record_on_save']);
 });

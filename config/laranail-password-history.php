@@ -23,21 +23,6 @@ return [
     // from, and whether a change has been forced. One row per authenticatable.
     'states_table' => 'password_states',
 
-    /*
-     * @deprecated 0.2.0 Nothing needs it. The trait carries every registration,
-     * and the prune command takes --model when it needs a class. Still honoured
-     * where it is set; it will be removed no earlier than 1.0.
-     */
-    'model' => 'App\Models\User',
-
-    /*
-     * @deprecated 0.2.0 The Authenticatable contract answers this itself, through
-     * getAuthPasswordName(), so a user model that renamed its column is handled
-     * without configuration. Still honoured where it is set; removal no earlier
-     * than 1.0.
-     */
-    'password_column' => 'password',
-
     // The opt-in observer: record automatically when the password column
     // changes on save. Explicit recordPassword() at the point of change is
     // the recommended path; this exists for apps that cannot touch their

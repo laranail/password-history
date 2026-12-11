@@ -87,14 +87,16 @@ class PasswordHistoryServiceProvider extends PackageServiceProvider
         }
     }
 
-    /** The opt-in observer (config `record_on_save`) on the configured model. */
+    /** The opt-in observer (config `record_on_save`) on the application's own user model. */
     private function registerObserver(): void
     {
         if (config('laranail.password-history.record_on_save') !== true) {
             return;
         }
 
-        $model = config('laranail.password-history.model');
+        // auth.providers.users.model, not a key of ours: the framework already holds this, and
+        // restating it is the parallel metadata the conventions forbid.
+        $model = config('auth.providers.users.model');
 
         if (is_string($model) && class_exists($model)) {
             $model::observe(PasswordChangeObserver::class);

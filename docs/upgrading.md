@@ -72,21 +72,26 @@ first. See [rollback](tools/rollback.md).
 | `recordPassword($hash)` | `$origin` is an added optional parameter |
 | `hasUsedPassword()`, `changedAt()` | Untouched |
 | `UnusedPassword` | Untouched |
-| `PasswordChangeObserver` | Untouched, and still registered from the `model` key |
+| `PasswordChangeObserver` | Behaviour untouched; now registered from `auth.providers.users.model`, and reads its column from the contract |
 | The `laranail::password-history.prune` command | Gains `--tenant`; otherwise unchanged |
 
 A store bound before this release keeps being used. `requirePasswordChange()` returns `false`
 against such a store rather than reporting a flag it had nowhere to write, and
 `passwordSnapshot()` returns the empty snapshot.
 
-## Two config keys are deprecated, and both still work
+## Two config keys were removed
 
-| Key | Why | Replacement |
+Deprecated in 0.1.1 and removed in 0.1.2. **If you set either, delete it** — nothing reads it now.
+
+| Removed key | Why | What to do |
 |---|---|---|
-| `model` | The trait carries every registration, which retires the separately-registered observer | The trait; `--model` on the prune command |
-| `password_column` | `Authenticatable::getAuthPasswordName()` answers this itself | `$user->getAuthPasswordName()` |
+| `model` | It restated `auth.providers.users.model`, which the framework already holds. Three readers, and the one in `UnusedPassword` passed the rule *silently* when the key was wrong. | Nothing, if your auth config names your user model (it does by default). Pass `--model` to the prune command to override. |
+| `password_column` | `Authenticatable::getAuthPasswordName()` is on the contract, so every user model answers it. | Nothing. A renamed column is handled without configuration. |
 
-Both are still read where they are set. Removal is no earlier than 1.0.
+**One case needs action**: an application that set `model` to a class *other* than its
+`auth.providers.users.model`, and relied on `record_on_save` observing that other class. The
+observer now attaches to the auth provider's model. Add `HasPasswordHistory` to the other model,
+or register `PasswordChangeObserver` on it yourself — the class is unchanged and still supported.
 
 ## Tenancy is opt-in and off by default
 

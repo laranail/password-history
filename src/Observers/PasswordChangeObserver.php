@@ -24,7 +24,7 @@ final class PasswordChangeObserver
 
     public function updating(Model $model): void
     {
-        $column = $this->column();
+        $column = $this->column($model);
 
         if (! $model->isDirty($column)) {
             return;
@@ -52,10 +52,15 @@ final class PasswordChangeObserver
         }
     }
 
-    private function column(): string
+    /**
+     * The password column, from the Authenticatable contract rather than configuration.
+     *
+     * `getAuthPasswordName()` is declared on `Illuminate\Contracts\Auth\Authenticatable`, so
+     * every user model answers it and a renamed column needs no configuration. A model that is
+     * not Authenticatable has no password to archive; `password` keeps the old reading for one.
+     */
+    private function column(Model $model): string
     {
-        $column = config('laranail.password-history.password_column', 'password');
-
-        return is_string($column) ? $column : 'password';
+        return $model instanceof Authenticatable ? $model->getAuthPasswordName() : 'password';
     }
 }

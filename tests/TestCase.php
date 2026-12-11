@@ -63,6 +63,11 @@ abstract class TestCase extends Orchestra
         // bcrypt at minimum cost: these tests hash constantly and assert
         // logic, not work factors.
         $app['config']->set('hashing.bcrypt.rounds', 4);
+        // The package reads the application's own user model from the framework's auth config,
+        // the way a real application supplies it. Before the deprecated `model` key was removed
+        // this was never set, so the key's shipped `App\Models\User` default never matched the
+        // fixture -- which is precisely why nothing noticed the key was a hidden input.
+        $app['config']->set('auth.providers.users.model', User::class);
     }
 
     /**

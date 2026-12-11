@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+
+### Removed
+
+- The `model` and `password_column` config keys, deprecated one release ago, on the owner's
+  instruction. Neither has a replacement in this package's config, because both restated
+  something already available: the application's user model is `auth.providers.users.model`,
+  which the framework already holds, and the password column is answered by
+  `Authenticatable::getAuthPasswordName()` on the contract. The prune command gains `--model`
+  to override the former; `PasswordChangeObserver` is unchanged and now registered from the auth
+  provider's model. The pair is the case for the rule: the shipped `model` default was
+  `App\Models\User`, so in any application whose user model sits elsewhere the key silently did
+  not apply -- including this package's own test harness, which is why no test exercised it.
+  `tests/Architecture/RemovedConfigKeysTest.php` fails if either name returns to `src`, `config`
+  or `database`, and asserts the number of files it inspected. **Action on upgrade**: delete
+  either key if you set it; see [upgrading](docs/upgrading.md) for the one case that needs more.
+
 ### Added
 
 - **The package owns every per-user password fact.** A new `password_states` table holds one row per
